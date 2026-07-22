@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Box Beam Quoting & Production System</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --secondary: #34495e;
+            --accent: #3498db;
+            --light: #ecf0f1;
+            --border: #bdc3c7;
+            --success: #27ae60;
+            --danger: #e74c3c;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--light);
+            color: var(--primary);
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        h1, h2, h3 {
+            margin-top: 0;
+            color: var(--primary);
+        }
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+        .layout-with-visual {
+            display: grid;
+            grid-template-columns: 1.5fr 1fr;
+            gap: 30px;
+            align-items: center;
+            margin-bottom: 20px;
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 5px;
+            font-size: 0.9em;
+        }
+        input[type="text"],
+        input[type="number"],
+        select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            box-sizing: border-box;
+            font-size: 1em;
+        }
+        input:disabled {
+            background-color: #e9ecef;
+            color: #6c757d;
+        }
+        .radio-group {
+            display: flex;
+            gap: 20px;
+            padding: 10px 0;
+        }
+        button {
+            background-color: var(--accent);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            font-size: 1em;
+            font-weight: bold;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        button:hover {
+            background-color: #2980b9;
+        }
+        .btn-success { background-color: var(--success); width: 100%; margin-top: 20px; font-size: 1.1em;}
+        .btn-success:hover { background-color: #2ecc71; }
+        .btn-danger { background-color: var(--danger); padding: 5px 10px; font-size: 0.85em; }
+        .btn-danger:hover { background-color: #c0392b; }
+        
+        /* Visuals */
+        .visual-container {
+            text-align: center;
+            width: 100%;
+        }
+        .joinery-visual-box {
+            text-align: center;
+            padding: 10px;
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        svg { max-width: 100%; height: auto; }
+        .hide-visual { display: none !important; }
+
+        /* Cart / Quote Summary */
+        .cart-panel {
+            margin-top: 40px;
+            padding: 20px;
+            background-color: #fff;
+            border: 2px solid var(--primary);
+            border-radius: 8px;
+            display: none; 
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        th, td {
+            text-align: left;
+            padding: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+        th { background-color: #f8f9fa; }
+        .grand-total-row {
+            font-size: 1.2em;
+            font-weight: bold;
+            background-color: #f8f9fa;
+        }
+        .cart-actions {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 20px;
+            gap: 15px;
+        }
+        .cart-actions button { flex: 1; }
+        .print-btn { background-color: var(--success); }
+        .quote-btn { background-color: var(--primary); }
+
+        /* Document Print Containers - Hidden on Screen */
+        #shop-print-container, #customer-print-container { display: none; }
+        
+        /* --- PRINT ROUTING LOGIC --- */
+        @media print {
+            body { background: white; padding: 0; }
+            .no-print { display: none !important; }
+            
+            /* Shop Ticket Mode */
+            body.print-mode-shop #shop-print-container { display: block; }
+            body.print-mode-shop #customer-print-container { display: none; }
+            
+            /* Customer Quote Mode */
+            body.print-mode-customer #customer-print-container { display: block; }
+            body.print-mode-customer #shop-print-container { display: none; }
+            
+            /* Shop Ticket Specifics */
+            .ticket-page {
+                display: block;
+                padding: 20px;
+                border: 2px solid black;
+                break-after: page;
+                page-break-after: always;
+                margin-bottom: 20px;
+            }
+            .ticket-page:last-child {
+                break-after: auto;
+                page-break-after: auto;
+            }
+            .ticket-header {
+                text-align: center;
+                border-bottom: 2px solid black;
+                padding-bottom: 10px;
+                margin-bottom: 20px;
+            }
+            .ticket-grid {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 20px;
+                font-size: 1.2em;
+                margin-bottom: 20px;
+            }
+            .visual-print-grid {
+                display: grid;
+                grid-template-columns: 2fr 1.5fr;
+                gap: 15px;
+                margin: 20px 0;
+                align-items: center;
+            }
+            .ticket-visual, .ticket-joinery {
+                text-align: center;
+                padding: 20px;
+                border: 1px solid #ccc;
+                height: 100%;
+                box-sizing: border-box;
+            }
+            .ticket-alerts {
+                margin-top: 20px;
+                padding: 15px;
+                border: 2px dashed black;
+                font-weight: bold;
+            }
+            .alert-item {
+                font-size: 1.1em;
+                margin-bottom: 5px;
+            }
+
+            /* Customer Quote Specifics */
+            .customer-proposal {
+                padding: 20px;
+                font-family: 'Segoe UI', sans-serif;
+            }
+            .proposal-header {
+                border-bottom: 3px solid var(--primary);
+                padding-bottom: 20px;
+                margin-bottom: 30px;
+                display: flex;
+                justify-content: space-between;
+                align-items: flex-end;
+            }
+            .proposal-header h1 { margin: 0; font-size: 2.5em; color: var(--primary); }
+            .proposal-header p { margin: 5px 0 0 0; font-size: 1.1em; color: #555; }
+            .proposal-table {
+                width: 100%;
+                border-collapse: collapse;
+                margin-bottom: 40px;
+            }
+            .proposal-table th {
+                background-color: var(--primary);
+                color: white;
+                padding: 12px;
+                text-align: left;
+            }
+            .proposal-table td {
+                padding: 12px;
+                border-bottom: 1px solid #ddd;
+            }
+            .proposal-total {
+                text-align: right;
+                font-size: 1.5em;
+                font-weight: bold;
+                padding: 20px;
+                background-color: #f8f9fa;
+                border: 1px solid #ddd;
+            }
+            .proposal-terms {
+                margin-top: 40px;
+                padding: 20px;
+                border: 1px solid #ccc;
+                font-size: 0.9em;
+                color: #555;
+            }
+            .proposal-terms h4 { margin-top: 0; color: var(--primary); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container no-print">
+    <h1>Box Beam Quoting System</h1>
+    
+    <div class="grid-2" style="background:#ecf0f1; padding:15px; border-radius:6px; margin-bottom:20px;">
+        <div class="form-group" style="margin:0;">
+            <label>Wood Species</label>
+            <input type="text" id="species" placeholder="e.g., White Oak" value="White Oak">
+        </div>
+        <div class="form-group" style="margin:0;">
+            <label>Current Cost per BF ($)</label>
+            <input type="number" id="bfPrice" step="0.01" min="0" placeholder="0.00">
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label>Beam Label / Location (For Quote & Ticket)</label>
+        <input type="text" id="beamLabel" placeholder="e.g., Living Room Main Beam, Kitchen Header...">
+    </div>
+
+    <div class="form-group">
+        <label>Beam Style</label>
+        <div class="radio-group">
+            <label><input type="radio" name="style" value="3" checked onchange="toggleFaces()"> 3-Sided (U-Shape)</label>
+            <label><input type="radio" name="style" value="2" onchange="toggleFaces()"> 2-Sided (L-Shape)</label>
+        </div>
+    </div>
+
+    <div class="layout-with-visual">
+        <div class="faces-inputs">
+            <div class="form-group">
+                <label>Face A OD (Left Drop - inches)</label>
+                <input type="number" id="faceA" step="0.125" min="0">
+            </div>
+            <div class="form-group">
+                <label>Face B OD (Bottom - inches)</label>
+                <input type="number" id="faceB" step="0.125" min="0">
+            </div>
+            <div class="form-group">
+                <label>Face C OD (Right Drop - inches)</label>
+                <input type="number" id="faceC" step="0.125" min="0">
+            </div>
+            <div class="form-group">
+                <label>Nominal Thickness (inches)</label>
+                <input type="number" id="thickness" step="0.25" value="1.0">
+            </div>
+        </div>
+        
+        <div class="visual-container">
+            <svg id="svg-3sided" viewBox="0 0 200 150">
+                <polygon points="30,20 50,20 50,100 30,120" fill="#d35400" stroke="#000" stroke-width="2"/>
+                <polygon points="30,120 50,100 150,100 170,120" fill="#e67e22" stroke="#000" stroke-width="2"/>
+                <polygon points="150,100 170,120 170,20 150,20" fill="#d35400" stroke="#000" stroke-width="2"/>
+                
+                <text x="10" y="60" font-family="Arial" font-size="14" fill="#000">A</text>
+                <text x="100" y="140" font-family="Arial" font-size="14" fill="#000" text-anchor="middle">B</text>
+                <text x="180" y="60" font-family="Arial" font-size="14" fill="#000">C</text>
+                <line x1="25" y1="20" x2="25" y2="120" stroke="#000" stroke-width="1" stroke-dasharray="4"/>
+                <line x1="30" y1="125" x2="170" y2="125" stroke="#000" stroke-width="1" stroke-dasharray="4"/>
+                <line x1="175" y1="20" x2="175" y2="120" stroke="#000" stroke-width="1" stroke-dasharray="4"/>
+            </svg>
+
+            <svg id="svg-2sided" viewBox="0 0 200 150" class="hide-visual">
+                <polygon points="50,20 70,20 70,100 50,120" fill="#d35400" stroke="#000" stroke-width="2"/>
+                <polygon points="50,120 70,100 150,100 150,120" fill="#e67e22" stroke="#000" stroke-width="2"/>
+                
+                <text x="30" y="60" font-family="Arial" font-size="14" fill="#000">A</text>
+                <text x="100" y="140" font-family="Arial" font-size="14" fill="#000" text-anchor="middle">B</text>
+                <line x1="45" y1="20" x2="45" y2="120" stroke="#000" stroke-width="1" stroke-dasharray="4"/>
+                <line x1="50" y1="125" x2="150" y2="125" stroke="#000" stroke-width="1" stroke-dasharray="4"/>
+            </svg>
+        </div>
+    </div>
+
+    <div class="grid-2">
+        <div class="form-group">
+            <label>Total Length (feet)</label>
+            <input type="number" id="length" step="0.5" min="0">
+        </div>
+        <div class="form-group">
+            <label>Target Margin (%)</label>
+            <input type="number" id="margin" step="1" value="50" min="0" max="99">
+        </div>
+    </div>
+
+    <div class="layout-with-visual">
+        <div class="form-group" style="margin-bottom:0;">
+            <label>Joinery Method</label>
+            <select id="joinery" onchange="updateJoineryVisual()">
+                <option value="butt">Edge Glue / Butt Joint</option>
+                <option value="miter">Standard Miter</option>
+                <option value="lock">Lock Miter</option>
+            </select>
+        </div>
+        
+        <div class="joinery-visual-box">
+            <svg id="sales-joinery-visual" viewBox="0 0 100 100" width="120">
+                <defs>
+                    <clipPath id="circleClipSales">
+                        <circle cx="50" cy="50" r="48" />
+                    </clipPath>
+                </defs>
+                <circle cx="50" cy="50" r="48" fill="white" stroke="black" stroke-width="3"/>
+                <g clip-path="url(#circleClipSales)">
+                    <line x1="35" y1="0" x2="35" y2="65" stroke="black" stroke-width="5"/>
+                    <line x1="35" y1="65" x2="100" y2="65" stroke="black" stroke-width="5"/>
+                    <line x1="55" y1="0" x2="55" y2="45" stroke="black" stroke-width="5"/>
+                    <line x1="55" y1="45" x2="100" y2="45" stroke="black" stroke-width="5"/>
+                    <path id="sales-seam-path" d="M 55 45 L 55 65" fill="none" stroke="red" stroke-width="3"/>
+                </g>
+            </svg>
+            <strong id="sales-joinery-label" style="margin-top:10px; font-size:0.9em;">Edge Glue / Butt Joint</strong>
+        </div>
+    </div>
+
+    <button class="btn-success" onclick="addBeamToQuote()">+ Add Beam to Quote</button>
+
+    <!-- Cart / Quote Summary -->
+    <div class="cart-panel" id="cartPanel">
+        <h2>Quote Summary</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Label</th>
+                    <th>Details</th>
+                    <th>Dimensions</th>
+                    <th>Raw Cost</th>
+                    <th>Retail Price</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="cartTableBody">
+                <!-- Cart items injected here -->
+            </tbody>
+            <tfoot>
+                <tr class="grand-total-row">
+                    <td colspan="3" style="text-align:right;">GRAND TOTALS:</td>
+                    <td id="grandTotalCost">$0.00</td>
+                    <td id="grandTotalPrice">$0.00</td>
+                    <td></td>
+                </tr>
+            </tfoot>
+        </table>
+        
+        <div class="cart-actions">
+            <button onclick="clearQuote()" style="background-color:#7f8c8d;">Clear Entire Quote</button>
+            <button class="print-btn" onclick="executePrint('shop')">🖨️ Print Shop Tickets</button>
+            <button class="quote-btn" onclick="executePrint('customer')">📄 Print Customer Proposal</button>
+        </div>
+    </div>
+</div>
+
+<!-- Shop Print Wrapper -->
+<div id="shop-print-container"></div>
+
+<!-- Customer Print Wrapper -->
+<div id="customer-print-container">
+    <div class="customer-proposal">
+        <div class="proposal-header">
+            <div>
+                <h1>SimplyDoors</h1>
+                <p>Custom Box Beam Proposal</p>
+            </div>
+            <div style="text-align:right;">
+                <p>Date: <span id="prop-date"></span></p>
+                <p>Valid For: 15 Days</p>
+            </div>
+        </div>
+
+        <table class="proposal-table">
+            <thead>
+                <tr>
+                    <th>Item Description & Location</th>
+                    <th>Species & Finish Details</th>
+                    <th>Total Extent</th>
+                    <th>Price</th>
+                </tr>
+            </thead>
+            <tbody id="proposal-items">
+                <!-- Items injected here -->
+            </tbody>
+        </table>
+
+        <div class="proposal-total">
+            Total Project Investment: <span id="prop-grand-total">$0.00</span>
+        </div>
+
+        <div class="proposal-terms">
+            <h4>Scope of Work & Conditions</h4>
+            <p>1. Dimensional tolerances are strictly guaranteed to the outside dimensions (OD) stated on this proposal.</p>
+            <p>2. Natural wood products are subject to color variation and grain structure differences; this is an inherent feature, not a defect.</p>
+            <p><strong>3. Exclusions: Fabrication and installation scope explicitly excludes caulking and trimming operations of any kind. SimplyDoors will not provide sealing services on this project.</strong></p>
+        </div>
+    </div>
+</div>
+
+<script>
+    let quoteCart = [];
+    let beamCounter = 1;
+
+    const RATES = {
+        wasteFactor: 1.10,
+        widthLimit: 8, 
+        lengthLimit: 10, 
+        surchargeWidthFace: 10.00, 
+        surchargeLength: 50.00, 
+        laborPerLF: { butt: 5.00, miter: 8.00, lock: 12.00 },
+        joineryAllowance: { butt: 0, miter: 0, lock: 0.5 }
+    };
+
+    const JOINERY_PATHS = {
+        butt: "M 55 45 L 55 65", 
+        miter: "M 55 45 L 35 65",
+        lock: "M 35 65 L 42 58 L 42 53 L 49 53 L 49 45 L 55 45"
+    };
+
+    function toggleFaces() {
+        const style = document.querySelector('input[name="style"]:checked').value;
+        const faceC = document.getElementById('faceC');
+        const svg3 = document.getElementById('svg-3sided');
+        const svg2 = document.getElementById('svg-2sided');
+
+        if (style === "2") {
+            faceC.value = "";
+            faceC.disabled = true;
+            svg3.classList.add('hide-visual');
+            svg2.classList.remove('hide-visual');
+        } else {
+            faceC.disabled = false;
+            svg2.classList.add('hide-visual');
+            svg3.classList.remove('hide-visual');
+        }
+    }
+
+    function updateJoineryVisual() {
+        const joinery = document.getElementById('joinery').value;
+        const joineryText = document.getElementById('joinery').options[document.getElementById('joinery').selectedIndex].text;
+        document.getElementById('sales-seam-path').setAttribute('d', JOINERY_PATHS[joinery]);
+        document.getElementById('sales-joinery-label').textContent = joineryText;
+    }
+
+    window.onload = function() {
+        updateJoineryVisual();
+        document.getElementById('prop-date').textContent = new Date().toLocaleDateString();
+    };
+
+    function addBeamToQuote() {
+        const bfPrice = parseFloat(document.getElementById('bfPrice').value);
+        if (!bfPrice || bfPrice <= 0) { alert("Please enter a valid Current Cost per BF."); return; }
+
+        const species = document.getElementById('species').value || "Unspecified";
+        const label = document.getElementById('beamLabel').value || `Beam ${beamCounter}`;
+        const style = parseInt(document.querySelector('input[name="style"]:checked').value);
+        const faceA = parseFloat(document.getElementById('faceA').value) || 0;
+        const faceB = parseFloat(document.getElementById('faceB').value) || 0;
+        const faceC = style === 3 ? (parseFloat(document.getElementById('faceC').value) || 0) : 0;
+        const thickness = parseFloat(document.getElementById('thickness').value) || 1;
+        const length = parseFloat(document.getElementById('length').value) || 0;
+        const joinery = document.getElementById('joinery').value;
+        const joineryText = document.getElementById('joinery').options[document.getElementById('joinery').selectedIndex].text;
+        
+        if (faceA === 0 || faceB === 0 || length === 0) {
+            alert("Please ensure Face A, Face B, and Length are filled out."); return;
+        }
+
+        let marginPct = parseFloat(document.getElementById('margin').value) || 0;
+        if (marginPct >= 100) marginPct = 99;
+
+        const allowance = RATES.joineryAllowance[joinery];
+        const totalWidth = faceA + faceB + faceC + allowance;
+        const boardFeet = (totalWidth / 12) * thickness * length;
+        const materialCost = boardFeet * bfPrice * RATES.wasteFactor;
+
+        let widthSurchargeTotal = 0;
+        let oversizedFaces = 0;
+        if (faceA > RATES.widthLimit) oversizedFaces++;
+        if (faceB > RATES.widthLimit) oversizedFaces++;
+        if (style === 3 && faceC > RATES.widthLimit) oversizedFaces++;
+        widthSurchargeTotal = oversizedFaces * RATES.surchargeWidthFace;
+
+        let lengthSurchargeTotal = 0;
+        if (length > RATES.lengthLimit) lengthSurchargeTotal = RATES.surchargeLength;
+
+        const baseLabor = RATES.laborPerLF[joinery] * length;
+        const totalRawCost = materialCost + baseLabor + widthSurchargeTotal + lengthSurchargeTotal;
+        const retailPrice = totalRawCost / (1 - (marginPct / 100));
+
+        const beamItem = {
+            id: Date.now(),
+            label, species, style, faceA, faceB, faceC, thickness, length, joinery, joineryText,
+            totalRawCost, retailPrice, oversizedFaces
+        };
+
+        quoteCart.push(beamItem);
+        beamCounter++;
+        
+        document.getElementById('beamLabel').value = '';
+        document.getElementById('faceA').value = '';
+        document.getElementById('faceB').value = '';
+        if(style === 3) document.getElementById('faceC').value = '';
+        document.getElementById('length').value = '';
+
+        updateUI();
+    }
+
+    function removeBeam(id) {
+        quoteCart = quoteCart.filter(beam => beam.id !== id);
+        updateUI();
+    }
+
+    function clearQuote() {
+        if(confirm("Are you sure you want to clear the entire quote?")) {
+            quoteCart = [];
+            beamCounter = 1;
+            updateUI();
+        }
+    }
+
+    function updateUI() {
+        renderCartSummary();
+        renderProductionTickets();
+        renderCustomerProposal();
+    }
+
+    function renderCartSummary() {
+        const panel = document.getElementById('cartPanel');
+        const tbody = document.getElementById('cartTableBody');
+        
+        if (quoteCart.length === 0) {
+            panel.style.display = 'none';
+            return;
+        }
+
+        panel.style.display = 'block';
+        tbody.innerHTML = '';
+        
+        let grandCost = 0;
+        let grandPrice = 0;
+
+        quoteCart.forEach(beam => {
+            grandCost += beam.totalRawCost;
+            grandPrice += beam.retailPrice;
+
+            const dimStr = beam.style === 3 
+                ? `L:${beam.length}' | A:${beam.faceA}" B:${beam.faceB}" C:${beam.faceC}"` 
+                : `L:${beam.length}' | A:${beam.faceA}" B:${beam.faceB}"`;
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><strong>${beam.label}</strong></td>
+                <td>${beam.style}-Sided<br><small>${beam.joineryText}</small></td>
+                <td>${dimStr}</td>
+                <td>$${beam.totalRawCost.toFixed(2)}</td>
+                <td><strong>$${beam.retailPrice.toFixed(2)}</strong></td>
+                <td><button class="btn-danger" onclick="removeBeam(${beam.id})">Remove</button></td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        document.getElementById('grandTotalCost').textContent = `$${grandCost.toFixed(2)}`;
+        document.getElementById('grandTotalPrice').textContent = `$${grandPrice.toFixed(2)}`;
+    }
+
+    function renderCustomerProposal() {
+        const tbody = document.getElementById('proposal-items');
+        tbody.innerHTML = '';
+        let grandPrice = 0;
+
+        quoteCart.forEach(beam => {
+            grandPrice += beam.retailPrice;
+            const dimStr = beam.style === 3 
+                ? `L: ${beam.length}' (OD: ${beam.faceA}" x ${beam.faceB}" x ${beam.faceC}")` 
+                : `L: ${beam.length}' (OD: ${beam.faceA}" x ${beam.faceB}")`;
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><strong>${beam.label}</strong><br><span style="font-size:0.85em; color:#666;">Custom ${beam.style}-Sided Box Beam</span></td>
+                <td>${beam.species}</td>
+                <td>${dimStr}</td>
+                <td><strong>$${beam.retailPrice.toFixed(2)}</strong></td>
+            `;
+            tbody.appendChild(tr);
+        });
+        
+        document.getElementById('prop-grand-total').textContent = `$${grandPrice.toFixed(2)}`;
+    }
+
+    function renderProductionTickets() {
+        const container = document.getElementById('shop-print-container');
+        container.innerHTML = ''; 
+
+        const today = new Date().toLocaleDateString();
+
+        quoteCart.forEach(beam => {
+            let blueprintSVG = '';
+            if (beam.style === 3) {
+                blueprintSVG = `
+                    <svg viewBox="0 0 350 220" width="100%">
+                        <polygon points="70,30 100,30 100,120 70,150" fill="#eee" stroke="#000" stroke-width="2"/>
+                        <polygon points="100,120 240,120 270,150 70,150" fill="#ddd" stroke="#000" stroke-width="2"/>
+                        <polygon points="240,30 270,30 270,150 240,120" fill="#eee" stroke="#000" stroke-width="2"/>
+                        <text x="60" y="80" font-family="Arial" font-size="16" fill="#000" text-anchor="end">A: ${beam.faceA}" OD</text>
+                        <text x="170" y="180" font-family="Arial" font-size="16" fill="#000" text-anchor="middle">B: ${beam.faceB}" OD</text>
+                        <text x="280" y="80" font-family="Arial" font-size="16" fill="#000" text-anchor="start">C: ${beam.faceC}" OD</text>
+                        <line x1="65" y1="30" x2="65" y2="150" stroke="#000" stroke-width="1" stroke-dasharray="4"/>
+                        <line x1="70" y1="155" x2="270" y2="155" stroke="#000" stroke-width="1" stroke-dasharray="4"/>
+                        <line x1="275" y1="30" x2="275" y2="150" stroke="#000" stroke-width="1" stroke-dasharray="4"/>
+                    </svg>`;
+            } else {
+                blueprintSVG = `
+                    <svg viewBox="0 0 350 220" width="100%">
+                        <polygon points="100,30 130,30 130,120 100,150" fill="#eee" stroke="#000" stroke-width="2"/>
+                        <polygon points="100,150 130,120 240,120 240,150" fill="#ddd" stroke="#000" stroke-width="2"/>
+                        <text x="90" y="80" font-family="Arial" font-size="16" fill="#000" text-anchor="end">A: ${beam.faceA}" OD</text>
+                        <text x="170" y="180" font-family="Arial" font-size="16" fill="#000" text-anchor="middle">B: ${beam.faceB}" OD</text>
+                        <line x1="95" y1="30" x2="95" y2="150" stroke="#000" stroke-width="1" stroke-dasharray="4"/>
+                        <line x1="100" y1="155" x2="240" y2="155" stroke="#000" stroke-width="1" stroke-dasharray="4"/>
+                    </svg>`;
+            }
+
+            let alertsHTML = 'ACTION REQUIRED:';
+            let hasAlerts = false;
+            if (beam.oversizedFaces > 0) {
+                alertsHTML += `<div class="alert-item">⚠️ PANEL GLUE-UP REQUIRED: ${beam.oversizedFaces} face(s) exceed standard ${RATES.widthLimit}" width limit.</div>`;
+                hasAlerts = true;
+            }
+            if (beam.length > RATES.lengthLimit) {
+                alertsHTML += `<div class="alert-item">⚠️ LENGTH SPLICE REQUIRED: Beam exceeds ${RATES.lengthLimit}' standard stock. Stagger joints.</div>`;
+                hasAlerts = true;
+            }
+            if (!hasAlerts) {
+                alertsHTML += `<div class="alert-item">Standard dimensional limits. No splicing or panel glue-ups required.</div>`;
+            }
+
+            const ticketHTML = `
+                <div class="ticket-page">
+                    <div class="ticket-header">
+                        <h2>PRODUCTION TICKET - ${beam.label.toUpperCase()}</h2>
+                        <p>Date: ${today}</p>
+                    </div>
+                    <div class="ticket-grid">
+                        <div>
+                            <strong>Species:</strong> ${beam.species}<br><br>
+                            <strong>Beam Style:</strong> ${beam.style}-Sided<br><br>
+                            <strong>Joinery Method:</strong> ${beam.joineryText}
+                        </div>
+                        <div>
+                            <strong>Total Length:</strong> ${beam.length} ft<br><br>
+                            <strong>Thickness:</strong> ${beam.thickness}"
+                        </div>
+                    </div>
+                    <div class="visual-print-grid">
+                        <div class="ticket-visual">
+                            <h3>Blueprint (OD Dimensions)</h3>
+                            ${blueprintSVG}
+                        </div>
+                        <div class="ticket-joinery">
+                            <h3>Corner Profile</h3>
+                            <svg viewBox="0 0 100 100" width="150">
+                                <defs><clipPath id="clip-${beam.id}"><circle cx="50" cy="50" r="48" /></clipPath></defs>
+                                <circle cx="50" cy="50" r="48" fill="white" stroke="black" stroke-width="3"/>
+                                <g clip-path="url(#clip-${beam.id})">
+                                    <line x1="35" y1="0" x2="35" y2="65" stroke="black" stroke-width="5"/>
+                                    <line x1="35" y1="65" x2="100" y2="65" stroke="black" stroke-width="5"/>
+                                    <line x1="55" y1="0" x2="55" y2="45" stroke="black" stroke-width="5"/>
+                                    <line x1="55" y1="45" x2="100" y2="45" stroke="black" stroke-width="5"/>
+                                    <path d="${JOINERY_PATHS[beam.joinery]}" fill="none" stroke="red" stroke-width="3"/>
+                                </g>
+                            </svg>
+                        </div>
+                    </div>
+                    <div class="ticket-alerts">${alertsHTML}</div>
+                </div>
+            `;
+            container.innerHTML += ticketHTML;
+        });
+    }
+
+    function executePrint(targetMode) {
+        document.body.className = `print-mode-${targetMode}`;
+        window.print();
+        setTimeout(() => { document.body.className = ''; }, 500);
+    }
+</script>
+</body>
+</html>
