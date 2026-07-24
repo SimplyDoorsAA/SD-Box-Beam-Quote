@@ -4,6 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Box Beam Quoting & Production System</title>
+    
+    <!-- Firebase SDKs (Using v8 Compat for simple single-file integration) -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+
     <style>
         :root {
             --primary: #2c3e50;
@@ -13,6 +18,7 @@
             --border: #bdc3c7;
             --success: #27ae60;
             --danger: #e74c3c;
+            --warning: #f39c12;
         }
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -23,7 +29,7 @@
         }
         .container {
             max-width: 1000px;
-            margin: 0 auto;
+            margin: 0 auto 30px auto;
             background: white;
             padding: 30px;
             border-radius: 8px;
@@ -102,62 +108,39 @@
         .btn-danger:hover { background-color: #c0392b; }
         .btn-move { background-color: var(--secondary); padding: 5px 10px; font-size: 0.85em; margin-right: 5px;}
         .btn-move:hover { background-color: #2c3e50; }
+        .btn-save { background-color: var(--warning); color: white; }
+        .btn-save:hover { background-color: #e67e22; }
         .action-cell { white-space: nowrap; }
 
         /* Visuals */
-        .visual-container {
-            text-align: center;
-            width: 100%;
-        }
+        .visual-container { text-align: center; width: 100%; }
         .joinery-visual-box {
-            text-align: center;
-            padding: 10px;
-            background: white;
-            border: 1px solid var(--border);
-            border-radius: 4px;
-            height: 100%;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
+            text-align: center; padding: 10px; background: white;
+            border: 1px solid var(--border); border-radius: 4px;
+            height: 100%; display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
         }
         svg { max-width: 100%; height: auto; }
         .hide-visual { display: none !important; }
 
-        /* Cart / Quote Summary */
+        /* Tables */
         .cart-panel {
-            margin-top: 40px;
-            padding: 20px;
-            background-color: #fff;
-            border: 2px solid var(--primary);
-            border-radius: 8px;
-            display: none; 
+            margin-top: 40px; padding: 20px; background-color: #fff;
+            border: 2px solid var(--primary); border-radius: 8px; display: none; 
         }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 15px;
-        }
-        th, td {
-            text-align: left;
-            padding: 10px;
-            border-bottom: 1px solid var(--border);
-        }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { text-align: left; padding: 10px; border-bottom: 1px solid var(--border); }
         th { background-color: #f8f9fa; }
-        .grand-total-row {
-            font-size: 1.2em;
-            font-weight: bold;
-            background-color: #f8f9fa;
-        }
-        .cart-actions {
-            display: flex;
-            justify-content: space-between;
-            margin-top: 20px;
-            gap: 15px;
-        }
+        .grand-total-row { font-size: 1.2em; font-weight: bold; background-color: #f8f9fa; }
+        .cart-actions { display: flex; justify-content: space-between; margin-top: 20px; gap: 15px; }
         .cart-actions button { flex: 1; }
         .print-btn { background-color: var(--success); }
         .quote-btn { background-color: var(--primary); }
+
+        /* Saved Quotes Panel */
+        .saved-quotes-panel {
+            border-top: 4px solid var(--accent);
+        }
 
         /* Document Print Containers - Hidden on Screen */
         #shop-print-container, #customer-print-container { display: none; }
@@ -167,113 +150,42 @@
             body { background: white; padding: 0; }
             .no-print { display: none !important; }
             
-            /* Shop Ticket Mode */
             body.print-mode-shop #shop-print-container { display: block; }
             body.print-mode-shop #customer-print-container { display: none; }
             
-            /* Customer Quote Mode */
             body.print-mode-customer #customer-print-container { display: block; }
             body.print-mode-customer #shop-print-container { display: none; }
             
-            /* Shop Ticket Specifics */
             .ticket-page {
-                display: block;
-                padding: 20px;
-                border: 2px solid black;
-                break-after: page;
-                page-break-after: always;
-                margin-bottom: 20px;
+                display: block; padding: 20px; border: 2px solid black;
+                break-after: page; page-break-after: always; margin-bottom: 20px;
             }
-            .ticket-page:last-child {
-                break-after: auto;
-                page-break-after: auto;
-            }
+            .ticket-page:last-child { break-after: auto; page-break-after: auto; }
             .ticket-header {
-                text-align: center;
-                border-bottom: 2px solid black;
-                padding-bottom: 10px;
-                margin-bottom: 20px;
+                text-align: center; border-bottom: 2px solid black;
+                padding-bottom: 10px; margin-bottom: 20px;
             }
             .ticket-header h2 { margin-bottom: 5px; }
             .ticket-header h4 { margin: 0; color: #555; }
-            .ticket-grid {
-                display: grid;
-                grid-template-columns: 1fr 1fr;
-                gap: 20px;
-                font-size: 1.2em;
-                margin-bottom: 20px;
-            }
-            .visual-print-grid {
-                display: grid;
-                grid-template-columns: 2fr 1.5fr;
-                gap: 15px;
-                margin: 20px 0;
-                align-items: center;
-            }
-            .ticket-visual, .ticket-joinery {
-                text-align: center;
-                padding: 20px;
-                border: 1px solid #ccc;
-                height: 100%;
-                box-sizing: border-box;
-            }
-            .ticket-alerts {
-                margin-top: 20px;
-                padding: 15px;
-                border: 2px dashed black;
-                font-weight: bold;
-            }
-            .alert-item {
-                font-size: 1.1em;
-                margin-bottom: 5px;
-            }
+            .ticket-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; font-size: 1.2em; margin-bottom: 20px; }
+            .visual-print-grid { display: grid; grid-template-columns: 2fr 1.5fr; gap: 15px; margin: 20px 0; align-items: center; }
+            .ticket-visual, .ticket-joinery { text-align: center; padding: 20px; border: 1px solid #ccc; height: 100%; box-sizing: border-box; }
+            .ticket-alerts { margin-top: 20px; padding: 15px; border: 2px dashed black; font-weight: bold; }
+            .alert-item { font-size: 1.1em; margin-bottom: 5px; }
 
-            /* Customer Quote Specifics */
-            .customer-proposal {
-                padding: 20px;
-                font-family: 'Segoe UI', sans-serif;
-            }
+            .customer-proposal { padding: 20px; font-family: 'Segoe UI', sans-serif; }
             .proposal-header {
-                border-bottom: 3px solid var(--primary);
-                padding-bottom: 20px;
-                margin-bottom: 30px;
-                display: flex;
-                justify-content: space-between;
-                align-items: flex-end;
+                border-bottom: 3px solid var(--primary); padding-bottom: 20px;
+                margin-bottom: 30px; display: flex; justify-content: space-between; align-items: flex-end;
             }
             .proposal-header h1 { margin: 0; font-size: 2.5em; color: var(--primary); }
             .proposal-header p { margin: 5px 0 0 0; font-size: 1.1em; color: #555; }
             .client-details { margin-bottom: 30px; font-size: 1.1em; }
-            .proposal-table {
-                width: 100%;
-                border-collapse: collapse;
-                margin-bottom: 40px;
-            }
-            .proposal-table th {
-                background-color: var(--primary);
-                color: white;
-                padding: 12px;
-                text-align: left;
-            }
-            .proposal-table td {
-                padding: 12px;
-                border-bottom: 1px solid #ddd;
-            }
-            .proposal-total {
-                text-align: right;
-                font-size: 1.5em;
-                font-weight: bold;
-                padding: 20px;
-                background-color: #f8f9fa;
-                border: 1px solid #ddd;
-            }
-            .proposal-terms {
-                margin-top: 40px;
-                padding: 20px;
-                border: 1px solid #ccc;
-                font-size: 0.9em;
-                color: #555;
-            }
+            .proposal-table { width: 100%; border-collapse: collapse; margin-bottom: 40px; }
+            .proposal-table th { background-color: var(--primary); color: white; padding: 12px; text-align: left; }
+            .proposal-table td { padding: 12px; border-bottom: 1px solid #ddd; }
+            .proposal-total { text-align: right; font-size: 1.5em; font-weight: bold; padding: 20px; background-color: #f8f9fa; border: 1px solid #ddd; }
+            .proposal-terms { margin-top: 40px; padding: 20px; border: 1px solid #ccc; font-size: 0.9em; color: #555; }
             .proposal-terms h4 { margin-top: 0; color: var(--primary); }
         }
     </style>
@@ -283,7 +195,6 @@
 <div class="container no-print">
     <h1>Box Beam Quoting System</h1>
     
-    <!-- Global Project Information -->
     <div class="grid-2" style="background:#ecf0f1; padding:15px; border-radius:6px; margin-bottom:20px; border-left: 4px solid var(--primary);">
         <div class="form-group" style="margin:0;">
             <label>Customer Name</label>
@@ -295,7 +206,6 @@
         </div>
     </div>
 
-    <!-- Background Pricing Configuration -->
     <div class="grid-2" style="background:#f8f9fa; padding:15px; border-radius:6px; margin-bottom:20px; border: 1px solid var(--border);">
         <div class="form-group" style="margin:0;">
             <label>Wood Species</label>
@@ -307,7 +217,6 @@
         </div>
     </div>
 
-    <!-- Beam Builder Interface -->
     <div class="form-group">
         <label>Beam Label / Location (For Quote & Ticket)</label>
         <input type="text" id="beamLabel" placeholder="e.g., Living Room Main Beam, Kitchen Header...">
@@ -346,7 +255,6 @@
                 <polygon points="30,20 50,20 50,100 30,120" fill="#d35400" stroke="#000" stroke-width="2"/>
                 <polygon points="30,120 50,100 150,100 170,120" fill="#e67e22" stroke="#000" stroke-width="2"/>
                 <polygon points="150,100 170,120 170,20 150,20" fill="#d35400" stroke="#000" stroke-width="2"/>
-                
                 <text x="10" y="60" font-family="Arial" font-size="14" fill="#000">A</text>
                 <text x="100" y="140" font-family="Arial" font-size="14" fill="#000" text-anchor="middle">B</text>
                 <text x="180" y="60" font-family="Arial" font-size="14" fill="#000">C</text>
@@ -358,7 +266,6 @@
             <svg id="svg-2sided" viewBox="0 0 200 150" class="hide-visual">
                 <polygon points="50,20 70,20 70,100 50,120" fill="#d35400" stroke="#000" stroke-width="2"/>
                 <polygon points="50,120 70,100 150,100 150,120" fill="#e67e22" stroke="#000" stroke-width="2"/>
-                
                 <text x="30" y="60" font-family="Arial" font-size="14" fill="#000">A</text>
                 <text x="100" y="140" font-family="Arial" font-size="14" fill="#000" text-anchor="middle">B</text>
                 <line x1="45" y1="20" x2="45" y2="120" stroke="#000" stroke-width="1" stroke-dasharray="4"/>
@@ -391,14 +298,9 @@
                 <option value="lock">Lock Miter</option>
             </select>
         </div>
-        
         <div class="joinery-visual-box">
             <svg id="sales-joinery-visual" viewBox="0 0 100 100" width="120">
-                <defs>
-                    <clipPath id="circleClipSales">
-                        <circle cx="50" cy="50" r="48" />
-                    </clipPath>
-                </defs>
+                <defs><clipPath id="circleClipSales"><circle cx="50" cy="50" r="48" /></clipPath></defs>
                 <circle cx="50" cy="50" r="48" fill="white" stroke="black" stroke-width="3"/>
                 <g clip-path="url(#circleClipSales)">
                     <line x1="35" y1="0" x2="35" y2="65" stroke="black" stroke-width="5"/>
@@ -414,9 +316,8 @@
 
     <button class="btn-success" onclick="addBeamToQuote()">+ Add Beam to Quote</button>
 
-    <!-- Cart / Quote Summary -->
     <div class="cart-panel" id="cartPanel">
-        <h2>Quote Summary</h2>
+        <h2>Active Quote Summary</h2>
         <table>
             <thead>
                 <tr>
@@ -428,9 +329,7 @@
                     <th>Action</th>
                 </tr>
             </thead>
-            <tbody id="cartTableBody">
-                <!-- Cart items injected here -->
-            </tbody>
+            <tbody id="cartTableBody"></tbody>
             <tfoot>
                 <tr class="grand-total-row">
                     <td colspan="4" style="text-align:right;">GRAND TOTAL:</td>
@@ -441,11 +340,33 @@
         </table>
         
         <div class="cart-actions">
-            <button onclick="clearQuote()" style="background-color:#7f8c8d;">Clear Entire Quote</button>
+            <button onclick="clearQuote()" style="background-color:#7f8c8d;">Clear Cart</button>
+            <button class="btn-save" onclick="saveQuoteToFirebase()">💾 Save to Cloud</button>
             <button class="print-btn" onclick="executePrint('shop')">🖨️ Print Shop Tickets</button>
-            <button class="quote-btn" onclick="executePrint('customer')">📄 Print Customer Proposal</button>
+            <button class="quote-btn" onclick="executePrint('customer')">📄 Print Proposal</button>
         </div>
     </div>
+</div>
+
+<!-- Saved Quotes Database Viewer -->
+<div class="container no-print saved-quotes-panel">
+    <h2>Database: Saved Quotes</h2>
+    <p style="color:#7f8c8d; margin-top:-10px;">Select a previous quote to reload it into the active cart above.</p>
+    <table>
+        <thead>
+            <tr>
+                <th>Date Saved</th>
+                <th>Customer Name</th>
+                <th>Job / Reference</th>
+                <th>Total Value</th>
+                <th>Items</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody id="savedQuotesBody">
+            <tr><td colspan="6" style="text-align:center;">Initializing Firebase connection...</td></tr>
+        </tbody>
+    </table>
 </div>
 
 <!-- Shop Print Wrapper -->
@@ -480,9 +401,7 @@
                     <th>Extended Price</th>
                 </tr>
             </thead>
-            <tbody id="proposal-items">
-                <!-- Items injected here -->
-            </tbody>
+            <tbody id="proposal-items"></tbody>
         </table>
 
         <div class="proposal-total">
@@ -499,8 +418,29 @@
 </div>
 
 <script>
+    // ==========================================
+    // 1. FIREBASE CONFIGURATION
+    // ==========================================
+    const firebaseConfig = {
+        apiKey: "AIzaSyA9a_woYO3qpVUr8b2dmJoKuIkm06mnFzg",
+        authDomain: "sd-box-beam.firebaseapp.com",
+        projectId: "sd-box-beam",
+        storageBucket: "sd-box-beam.firebasestorage.app",
+        messagingSenderId: "476945056574",
+        appId: "1:476945056574:web:c9fbf7b88b4335d8d5226f"
+    };
+
+    if (!firebase.apps.length) {
+        firebase.initializeApp(firebaseConfig);
+    }
+    const db = firebase.firestore();
+
+    // ==========================================
+    // 2. SYSTEM LOGIC & STATE
+    // ==========================================
     let quoteCart = [];
     let beamCounter = 1;
+    let savedQuotesMemory = []; 
 
     const RATES = {
         wasteFactor: 1.10,
@@ -546,8 +486,12 @@
     window.onload = function() {
         updateJoineryVisual();
         document.getElementById('prop-date').textContent = new Date().toLocaleDateString();
+        fetchSavedQuotes();
     };
 
+    // ==========================================
+    // 3. CART MANAGEMENT
+    // ==========================================
     function addBeamToQuote() {
         const bfPrice = parseFloat(document.getElementById('bfPrice').value);
         if (!bfPrice || bfPrice <= 0) { alert("Please enter a valid Current Cost per BF."); return; }
@@ -564,9 +508,7 @@
         const joinery = document.getElementById('joinery').value;
         const joineryText = document.getElementById('joinery').options[document.getElementById('joinery').selectedIndex].text;
         
-        if (faceA === 0 || faceB === 0 || length === 0) {
-            alert("Please ensure Face A, Face B, and Length are filled out."); return;
-        }
+        if (faceA === 0 || faceB === 0 || length === 0) { alert("Please ensure Face A, Face B, and Length are filled out."); return; }
 
         let marginPct = parseFloat(document.getElementById('margin').value) || 0;
         if (marginPct >= 100) marginPct = 99;
@@ -587,17 +529,14 @@
         if (length > RATES.lengthLimit) lengthSurchargeTotal = RATES.surchargeLength;
 
         const baseLabor = RATES.laborPerLF[joinery] * length;
-        
-        // Single Unit Calculations
         const unitRawCost = materialCost + baseLabor + widthSurchargeTotal + lengthSurchargeTotal;
         const unitRetailPrice = unitRawCost / (1 - (marginPct / 100));
 
-        // Extended Calculations
         const extRawCost = unitRawCost * qty;
         const extRetailPrice = unitRetailPrice * qty;
 
         const beamItem = {
-            id: Date.now() + Math.random(), // ensure unique ID
+            id: Date.now() + Math.random(),
             label, species, style, faceA, faceB, faceC, thickness, length, qty, joinery, joineryText,
             unitRawCost, unitRetailPrice, extRawCost, extRetailPrice, oversizedFaces
         };
@@ -605,7 +544,6 @@
         quoteCart.push(beamItem);
         beamCounter++;
         
-        // Reset specific fields for next entry
         document.getElementById('beamLabel').value = '';
         document.getElementById('faceA').value = '';
         document.getElementById('faceB').value = '';
@@ -616,37 +554,113 @@
         updateUI();
     }
 
-    function removeBeam(index) {
-        quoteCart.splice(index, 1);
-        updateUI();
-    }
-
+    function removeBeam(index) { quoteCart.splice(index, 1); updateUI(); }
+    
     function moveBeamUp(index) {
         if (index > 0) {
-            const temp = quoteCart[index];
-            quoteCart[index] = quoteCart[index - 1];
-            quoteCart[index - 1] = temp;
+            const temp = quoteCart[index]; quoteCart[index] = quoteCart[index - 1]; quoteCart[index - 1] = temp;
             updateUI();
         }
     }
 
     function moveBeamDown(index) {
         if (index < quoteCart.length - 1) {
-            const temp = quoteCart[index];
-            quoteCart[index] = quoteCart[index + 1];
-            quoteCart[index + 1] = temp;
+            const temp = quoteCart[index]; quoteCart[index] = quoteCart[index + 1]; quoteCart[index + 1] = temp;
             updateUI();
         }
     }
 
     function clearQuote() {
         if(confirm("Are you sure you want to clear the entire quote?")) {
-            quoteCart = [];
-            beamCounter = 1;
-            updateUI();
+            quoteCart = []; beamCounter = 1; updateUI();
         }
     }
 
+    // ==========================================
+    // 4. FIREBASE CLOUD FUNCTIONS
+    // ==========================================
+    function saveQuoteToFirebase() {
+        if(quoteCart.length === 0) { alert("Your cart is empty. Nothing to save."); return; }
+
+        const customerName = document.getElementById('customerName').value || 'Unspecified Customer';
+        const jobNumber = document.getElementById('jobNumber').value || 'Unspecified Reference';
+        let grandTotal = 0;
+        quoteCart.forEach(b => grandTotal += b.extRetailPrice);
+
+        const quoteDocument = {
+            customerName: customerName,
+            jobNumber: jobNumber,
+            grandTotal: grandTotal,
+            timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+            displayDate: new Date().toLocaleDateString(),
+            cartItems: quoteCart
+        };
+
+        db.collection("quotes").add(quoteDocument)
+        .then((docRef) => {
+            alert("Quote successfully saved to the cloud!");
+            fetchSavedQuotes(); 
+        })
+        .catch((error) => {
+            console.error("Error adding document: ", error);
+            alert("Error saving quote. Check console.");
+        });
+    }
+
+    function fetchSavedQuotes() {
+        const tbody = document.getElementById('savedQuotesBody');
+        
+        db.collection("quotes").orderBy("timestamp", "desc").get()
+        .then((querySnapshot) => {
+            savedQuotesMemory = [];
+            tbody.innerHTML = '';
+            
+            if(querySnapshot.empty) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">No quotes saved in the database yet.</td></tr>';
+                return;
+            }
+
+            querySnapshot.forEach((doc) => {
+                const data = doc.data();
+                data.docId = doc.id;
+                savedQuotesMemory.push(data);
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${data.displayDate}</td>
+                    <td><strong>${data.customerName}</strong></td>
+                    <td>${data.jobNumber}</td>
+                    <td><strong>$${data.grandTotal.toFixed(2)}</strong></td>
+                    <td>${data.cartItems.length} Beams</td>
+                    <td><button class="btn-primary" style="padding:5px 10px; font-size:0.9em; background:var(--primary); color:white; border:none; border-radius:3px; cursor:pointer;" onclick="loadQuoteFromFirebase('${doc.id}')">Load & Edit</button></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        })
+        .catch((error) => {
+            console.error("Error getting documents: ", error);
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:red;">Connection Error to Firebase. Check keys or database rules.</td></tr>';
+        });
+    }
+
+    function loadQuoteFromFirebase(docId) {
+        if(quoteCart.length > 0) {
+            if(!confirm("Loading a quote will overwrite your current active cart. Continue?")) return;
+        }
+
+        const targetQuote = savedQuotesMemory.find(q => q.docId === docId);
+        if(targetQuote) {
+            document.getElementById('customerName').value = targetQuote.customerName;
+            document.getElementById('jobNumber').value = targetQuote.jobNumber;
+            quoteCart = [...targetQuote.cartItems];
+            updateUI();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    }
+
+    // ==========================================
+    // 5. RENDERING & PRINTING
+    // ==========================================
     function updateUI() {
         renderCartSummary();
         renderProductionTickets();
@@ -656,24 +670,13 @@
     function renderCartSummary() {
         const panel = document.getElementById('cartPanel');
         const tbody = document.getElementById('cartTableBody');
-        
-        if (quoteCart.length === 0) {
-            panel.style.display = 'none';
-            return;
-        }
-
-        panel.style.display = 'block';
-        tbody.innerHTML = '';
+        if (quoteCart.length === 0) { panel.style.display = 'none'; return; }
+        panel.style.display = 'block'; tbody.innerHTML = '';
         
         let grandPrice = 0;
-
         quoteCart.forEach((beam, index) => {
             grandPrice += beam.extRetailPrice;
-
-            const dimStr = beam.style === 3 
-                ? `L:${beam.length}' | A:${beam.faceA}" B:${beam.faceB}" C:${beam.faceC}"` 
-                : `L:${beam.length}' | A:${beam.faceA}" B:${beam.faceB}"`;
-
+            const dimStr = beam.style === 3 ? `L:${beam.length}' | A:${beam.faceA}" B:${beam.faceB}" C:${beam.faceC}"` : `L:${beam.length}' | A:${beam.faceA}" B:${beam.faceB}"`;
             const tr = document.createElement('tr');
             tr.innerHTML = `
                 <td><strong>${beam.label}</strong></td>
@@ -689,15 +692,12 @@
             `;
             tbody.appendChild(tr);
         });
-
         document.getElementById('grandTotalPrice').textContent = `$${grandPrice.toFixed(2)}`;
     }
 
     function renderCustomerProposal() {
-        // Global variables updated on render
         const custName = document.getElementById('customerName').value || 'Pending Customer';
         const jobNum = document.getElementById('jobNumber').value || 'Pending Reference';
-        
         document.getElementById('prop-customer').textContent = custName;
         document.getElementById('prop-job').textContent = jobNum;
 
@@ -707,10 +707,7 @@
 
         quoteCart.forEach(beam => {
             grandPrice += beam.extRetailPrice;
-            const dimStr = beam.style === 3 
-                ? `L: ${beam.length}' (OD: ${beam.faceA}" x ${beam.faceB}" x ${beam.faceC}")` 
-                : `L: ${beam.length}' (OD: ${beam.faceA}" x ${beam.faceB}")`;
-
+            const dimStr = beam.style === 3 ? `L: ${beam.length}' (OD: ${beam.faceA}" x ${beam.faceB}" x ${beam.faceC}")` : `L: ${beam.length}' (OD: ${beam.faceA}" x ${beam.faceB}")`;
             const tr = document.createElement('tr');
             tr.innerHTML = `
                 <td><strong>${beam.label}</strong><br><span style="font-size:0.85em; color:#666;">Custom ${beam.style}-Sided Box Beam</span></td>
@@ -721,63 +718,46 @@
             `;
             tbody.appendChild(tr);
         });
-        
         document.getElementById('prop-grand-total').textContent = `$${grandPrice.toFixed(2)}`;
     }
 
     function renderProductionTickets() {
         const container = document.getElementById('shop-print-container');
         container.innerHTML = ''; 
-
         const today = new Date().toLocaleDateString();
         const custName = document.getElementById('customerName').value || 'Pending Customer';
         const jobNum = document.getElementById('jobNumber').value || 'Pending Reference';
 
         quoteCart.forEach(beam => {
-            let blueprintSVG = '';
-            if (beam.style === 3) {
-                blueprintSVG = `
-                    <svg viewBox="0 0 350 220" width="100%">
-                        <polygon points="70,30 100,30 100,120 70,150" fill="#eee" stroke="#000" stroke-width="2"/>
-                        <polygon points="100,120 240,120 270,150 70,150" fill="#ddd" stroke="#000" stroke-width="2"/>
-                        <polygon points="240,30 270,30 270,150 240,120" fill="#eee" stroke="#000" stroke-width="2"/>
-                        <text x="60" y="80" font-family="Arial" font-size="16" fill="#000" text-anchor="end">A: ${beam.faceA}" OD</text>
-                        <text x="170" y="180" font-family="Arial" font-size="16" fill="#000" text-anchor="middle">B: ${beam.faceB}" OD</text>
-                        <text x="280" y="80" font-family="Arial" font-size="16" fill="#000" text-anchor="start">C: ${beam.faceC}" OD</text>
-                        <line x1="65" y1="30" x2="65" y2="150" stroke="#000" stroke-width="1" stroke-dasharray="4"/>
-                        <line x1="70" y1="155" x2="270" y2="155" stroke="#000" stroke-width="1" stroke-dasharray="4"/>
-                        <line x1="275" y1="30" x2="275" y2="150" stroke="#000" stroke-width="1" stroke-dasharray="4"/>
-                    </svg>`;
-            } else {
-                blueprintSVG = `
-                    <svg viewBox="0 0 350 220" width="100%">
-                        <polygon points="100,30 130,30 130,120 100,150" fill="#eee" stroke="#000" stroke-width="2"/>
-                        <polygon points="100,150 130,120 240,120 240,150" fill="#ddd" stroke="#000" stroke-width="2"/>
-                        <text x="90" y="80" font-family="Arial" font-size="16" fill="#000" text-anchor="end">A: ${beam.faceA}" OD</text>
-                        <text x="170" y="180" font-family="Arial" font-size="16" fill="#000" text-anchor="middle">B: ${beam.faceB}" OD</text>
-                        <line x1="95" y1="30" x2="95" y2="150" stroke="#000" stroke-width="1" stroke-dasharray="4"/>
-                        <line x1="100" y1="155" x2="240" y2="155" stroke="#000" stroke-width="1" stroke-dasharray="4"/>
-                    </svg>`;
-            }
+            let blueprintSVG = beam.style === 3 ? `
+                <svg viewBox="0 0 350 220" width="100%">
+                    <polygon points="70,30 100,30 100,120 70,150" fill="#eee" stroke="#000" stroke-width="2"/>
+                    <polygon points="100,120 240,120 270,150 70,150" fill="#ddd" stroke="#000" stroke-width="2"/>
+                    <polygon points="240,30 270,30 270,150 240,120" fill="#eee" stroke="#000" stroke-width="2"/>
+                    <text x="60" y="80" font-family="Arial" font-size="16" fill="#000" text-anchor="end">A: ${beam.faceA}" OD</text>
+                    <text x="170" y="180" font-family="Arial" font-size="16" fill="#000" text-anchor="middle">B: ${beam.faceB}" OD</text>
+                    <text x="280" y="80" font-family="Arial" font-size="16" fill="#000" text-anchor="start">C: ${beam.faceC}" OD</text>
+                    <line x1="65" y1="30" x2="65" y2="150" stroke="#000" stroke-width="1" stroke-dasharray="4"/>
+                    <line x1="70" y1="155" x2="270" y2="155" stroke="#000" stroke-width="1" stroke-dasharray="4"/>
+                    <line x1="275" y1="30" x2="275" y2="150" stroke="#000" stroke-width="1" stroke-dasharray="4"/>
+                </svg>` : `
+                <svg viewBox="0 0 350 220" width="100%">
+                    <polygon points="100,30 130,30 130,120 100,150" fill="#eee" stroke="#000" stroke-width="2"/>
+                    <polygon points="100,150 130,120 240,120 240,150" fill="#ddd" stroke="#000" stroke-width="2"/>
+                    <text x="90" y="80" font-family="Arial" font-size="16" fill="#000" text-anchor="end">A: ${beam.faceA}" OD</text>
+                    <text x="170" y="180" font-family="Arial" font-size="16" fill="#000" text-anchor="middle">B: ${beam.faceB}" OD</text>
+                    <line x1="95" y1="30" x2="95" y2="150" stroke="#000" stroke-width="1" stroke-dasharray="4"/>
+                    <line x1="100" y1="155" x2="240" y2="155" stroke="#000" stroke-width="1" stroke-dasharray="4"/>
+                </svg>`;
 
             let alertsHTML = 'ACTION REQUIRED:';
             let hasAlerts = false;
-            if (beam.oversizedFaces > 0) {
-                alertsHTML += `<div class="alert-item">⚠️ PANEL GLUE-UP REQUIRED: ${beam.oversizedFaces} face(s) exceed standard ${RATES.widthLimit}" width limit.</div>`;
-                hasAlerts = true;
-            }
-            if (beam.length > RATES.lengthLimit) {
-                alertsHTML += `<div class="alert-item">⚠️ LENGTH SPLICE REQUIRED: Beam exceeds ${RATES.lengthLimit}' standard stock. Stagger joints.</div>`;
-                hasAlerts = true;
-            }
-            if (!hasAlerts) {
-                alertsHTML += `<div class="alert-item">Standard dimensional limits. No splicing or panel glue-ups required.</div>`;
-            }
+            if (beam.oversizedFaces > 0) { alertsHTML += `<div class="alert-item">⚠️ PANEL GLUE-UP REQUIRED: ${beam.oversizedFaces} face(s) exceed standard ${RATES.widthLimit}" width limit.</div>`; hasAlerts = true; }
+            if (beam.length > RATES.lengthLimit) { alertsHTML += `<div class="alert-item">⚠️ LENGTH SPLICE REQUIRED: Beam exceeds ${RATES.lengthLimit}' standard stock. Stagger joints.</div>`; hasAlerts = true; }
+            if (!hasAlerts) { alertsHTML += `<div class="alert-item">Standard dimensional limits. No splicing or panel glue-ups required.</div>`; }
 
-            // Loop to create individual tickets for the quantity ordered
             for (let i = 1; i <= beam.qty; i++) {
                 const fractionLabel = beam.qty > 1 ? ` (Ticket ${i} of ${beam.qty})` : '';
-                
                 const ticketHTML = `
                     <div class="ticket-page">
                         <div class="ticket-header">
@@ -825,11 +805,8 @@
     }
 
     function executePrint(targetMode) {
-        // Ensure UI is updated right before printing
-        updateUI();
-        document.body.className = `print-mode-${targetMode}`;
-        window.print();
-        setTimeout(() => { document.body.className = ''; }, 500);
+        updateUI(); document.body.className = `print-mode-${targetMode}`;
+        window.print(); setTimeout(() => { document.body.className = ''; }, 500);
     }
 </script>
 </body>
